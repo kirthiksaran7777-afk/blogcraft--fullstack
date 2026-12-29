@@ -65,4 +65,4 @@ Allows users to create an account and log in.
 - Email
 - Password
 - Login Button
-- Forgot Password Option
+- Forgot Password Option 
