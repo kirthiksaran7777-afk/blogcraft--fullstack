@@ -1,47 +1,79 @@
-import { useEffect, useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { LogOut, PenSquare, BookOpen } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
-  const [apiConnected, setApiConnected] = useState(false);
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    fetch("/api/health")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("API connection failed");
-        }
-        return response.json();
-      })
-      .then((data) => {
-        setApiConnected(data.ok === true);
-      })
-      .catch((error) => {
-        console.error(error);
-        setApiConnected(false);
-      });
-  }, []);
+  async function handleLogout() {
+    try {
+      await logout();
+    } finally {
+      navigate("/");
+    }
+  }
 
   return (
-    <nav
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        padding: "20px",
-        background: "#222",
-        color: "white",
-      }}
-    >
-      <h2>BlogCraft</h2>
+    <header className="navbar">
+      <div className="navbar-inner">
+        <Link to="/" className="navbar-brand">
+          <BookOpen size={22} aria-hidden="true" />
+          <span>BLOGCRAFT</span>
+        </Link>
 
-      <span
-        style={{
-          background: apiConnected ? "green" : "red",
-          padding: "8px 14px",
-          borderRadius: "20px",
-        }}
-      >
-        {apiConnected ? "🟢 API Connected" : "🔴 API Disconnected"}
-      </span>
-    </nav>
+        <nav className="navbar-links" aria-label="Primary navigation">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `nav-link${isActive ? " active" : ""}`
+            }
+          >
+            Home
+          </NavLink>
+          {isAuthenticated && (
+            <NavLink
+              to="/my-posts"
+              className={({ isActive }) =>
+                `nav-link${isActive ? " active" : ""}`
+              }
+            >
+              My Posts
+            </NavLink>
+          )}
+          <NavLink
+            to="/write"
+            className={({ isActive }) =>
+              `nav-link${isActive ? " active" : ""}`
+            }
+          >
+            Write
+          </NavLink>
+        </nav>
+
+        <div className="navbar-actions">
+          {isAuthenticated ? (
+            <>
+              <span className="nav-user">Hi, {user.name}</span>
+              <button
+                type="button"
+                className="nav-btn-outline"
+                onClick={handleLogout}
+              >
+                <LogOut size={16} aria-hidden="true" />
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link to="/auth" className="nav-btn-light">
+              <PenSquare size={16} aria-hidden="true" />
+              Login / Register
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
   );
 }
 

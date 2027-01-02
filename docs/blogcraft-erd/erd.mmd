@@ -1,0 +1,38 @@
+erDiagram
+    USERS ||--o{ POSTS : "writes"
+    POSTS ||--o{ POST_TAGS : "has"
+    TAGS ||--o{ POST_TAGS : "applied_to"
+
+    USERS {
+        string id PK "UUID"
+        string name "NOT NULL"
+        string email UK "NOT NULL, NOCASE unique"
+        string password_hash "NOT NULL (bcrypt)"
+        string role "NOT NULL ('user'|'admin')"
+        string created_at "NOT NULL ISO"
+        string updated_at "NOT NULL ISO"
+    }
+
+    POSTS {
+        string id PK "UUID"
+        string user_id FK "NOT NULL -> USERS.id (CASCADE)"
+        string title "NOT NULL"
+        string excerpt "NOT NULL default ''"
+        string content "NOT NULL default ''"
+        string image_url "NULLABLE (http/https)"
+        string status "NOT NULL ('draft'|'published')"
+        string published_at "NULLABLE ISO"
+        string created_at "NOT NULL ISO"
+        string updated_at "NOT NULL ISO"
+    }
+
+    TAGS {
+        string id PK "UUID"
+        string name UK "NOT NULL, NOCASE unique"
+        string created_at "NOT NULL ISO"
+    }
+
+    POST_TAGS {
+        string post_id PK,FK "NOT NULL -> POSTS.id (CASCADE)"
+        string tag_id PK,FK "NOT NULL -> TAGS.id (RESTRICT)"
+    }

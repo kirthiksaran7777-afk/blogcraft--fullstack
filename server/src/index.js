@@ -1,19 +1,24 @@
+const { loadEnv } = require("./config/env");
+const { initDb, closeDb } = require("./db/connection");
+const { runMigrations } = require("./db/migrate");
+const { createApp } = require("./app");
 
-const express = require("express");
-const cors = require("cors");
-require("dotenv").config();
+const env = loadEnv();
+const db = initDb(env.DB_PATH);
+runMigrations(db);
 
-const app = express();
+const app = createApp(env);
 
-app.use(cors());
-app.use(express.json());
-
-app.get("/api/health", (req, res) => {
-    res.json({ ok: true });
+const server = app.listen(env.PORT, () => {
+  console.log(`BlogCraft API server running on http://localhost:${env.PORT}`);
 });
 
-const PORT = process.env.PORT || 5000;
+function shutdown() {
+  server.close(() => {
+    closeDb();
+    process.exit(0);
+  });
+}
 
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

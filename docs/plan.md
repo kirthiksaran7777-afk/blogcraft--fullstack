@@ -1,8 +1,8 @@
 # BlogCraft — Full-Stack Implementation Plan
 
-> **Status:** Planning only (no application code created or modified).
+> **Status:** MVP Implemented & Hardened (aligned with 8-question design & security review).
 > **Workspace:** `blogcraft-fullstack`
-> **Stack:** React 19 + Vite 8 (Frontend) · Node.js + Express 5 (Backend) · REST/JSON API · Zod validation
+> **Stack:** React 19 + Vite 8 (Frontend) · Node.js + Express 5 (Backend) · SQLite (`node:sqlite`) · REST/JSON API · Zod validation
 
 ---
 
@@ -53,12 +53,12 @@ Reviewing every file and image revealed the following discrepancies and gaps tha
 
 | # | Area | Finding | Impact / Action Needed |
 |---|---|---|---|
-| 1 | Docs filename | Prompt refers to `week2-planning.md`, but the actual file in `docs/` is [`week2-pages.md`](./week2-pages.md). | Confirm whether to keep `week2-pages.md` or rename it. |
-| 2 | Wireframe images | `editor.png` (40,784 B) and `post details.png` (40,784 B) render the **same Home page layout** as `home.png` (40,946 B) — blue `BLOGCRAFT` header (`Home \| My posts \| About`), hero welcome text, and 3 post cards (`Technology Trends`, `Importance of Learning`, `Future of AI`). | Replace with distinct Editor and Post Detail wireframes; note also spaces in `post details.png`. |
-| 3 | Missing wireframes | No wireframes exist for **My Posts Page** or **Login / Register Page**. | Design simple, consistent layouts matching the Home wireframe palette or add wireframes first. |
-| 4 | Navigation mismatch | Home wireframe header includes an **About** link, which is not listed in `week2-pages.md`. | Classify **About Page** as Stretch or add it to scope if desired. |
-| 5 | ERD vs. Page requirements | [`erd.png`](./blogcraft-erd/erd.png) shows `USER(id, name, email, password)`, `POST(id, user_id, title, content, status, created_at, updated_at)`, `TAG(id, name)`, `POST_TAG(post_id, tag_id)`. It omits `image_url` (featured image), `excerpt` (short description), `published_at`, `USER.created_at`, `USER.role`, `UNIQUE` constraints (`USER.email`, `TAG.name`), and FK cascade rules. The `USER → POST` label reads `"places"` instead of `"writes"`. | Extend the schema in implementation (see Section 5) and optionally update `erd.png`. |
-| 6 | Missing API endpoints | [`api-plan.md`](./api-plan.md) does not include: (a) `GET /api/auth/me` to restore sessions on refresh, (b) `GET /api/posts/me` (or `?mine=true`) for **My Posts**, (c) search/tag filter query params on `GET /api/posts`, (d) how posts attach/detach tags, or (e) reverting a published post to draft. | Add these endpoints cleanly (see Section 7.2 & 7.3) and update `api-plan.md` to match. |
+| 1 | Docs filename | Prompt refers to `week2-planning.md`, but the actual file in `docs/` is [`week2-pages.md`](./week2-pages.md). | Referenced consistently as `week2-pages.md`. |
+| 2 | Wireframe images | Previously `editor.png` and `post details.png` duplicated `home.png`, and **My Posts** / **Auth** wireframes were missing. | **Resolved:** Generated distinct wireframes for `home.png`, `post details.png`, `editor.png`, `my-posts.png`, and `auth.png`. |
+| 3 | Missing wireframes | No wireframes existed for **My Posts Page** or **Login / Register Page**. | **Resolved:** Added `my-posts.png` and `auth.png` matching the BlogCraft blue palette. |
+| 4 | Navigation mismatch | Original wireframe header included an **About** link not listed in `week2-pages.md`. | Deferred **About** page as a future/Stretch enhancement; nav shows `Home`, `My Posts`, `Write`. |
+| 5 | ERD vs. Schema | Original `erd.png` omitted `image_url`, `excerpt`, `published_at`, `role`, `UNIQUE` constraints, composite PK on `POST_TAG`, and cascade/restrict rules. | **Resolved:** Updated [`erd.png`](./blogcraft-erd/erd.png) and added editable [`erd.mmd`](./blogcraft-erd/erd.mmd). |
+| 6 | API endpoints | Original `api-plan.md` omitted `/api/auth/me`, `/api/posts/me`, query filters, partial update verb, and tag delete rules. | **Resolved:** Updated [`api-plan.md`](./api-plan.md) with `PATCH /api/posts/:id`, single publish path, `204` delete, `200`/`201` idempotent tag create, and `409 TAG_IN_USE`. |
 | 7 | Ambiguous tag permissions | `api-plan.md` lists `DELETE /api/tags/:id` in Section 4, omits it from Section 5 (Permissions), and says `"Authorized users"` for `PUT /api/tags/:id` without defining roles. | Clarify who can edit/delete tags (see Open Questions). |
 | 8 | Missing DB choice | None of the docs specify the database engine (SQLite, PostgreSQL, MySQL, MongoDB). | Choose DB before starting Phase 1 (SQLite recommended for MVP). |
 | 9 | Server config mismatch | `server/package.json` has `"main": "index.js"` instead of `"src/index.js"`, and lacks `start`, `dev`, and `test` scripts. | Fix entry point and add scripts in Phase 1. |
@@ -79,28 +79,20 @@ All implementation tasks must adhere to:
 
 ---
 
-## 3. User Review Required & Open Questions
+## 3. Finalized Architecture & Security Decisions
 
-> [!IMPORTANT]
-> Please confirm these decisions before starting implementation, as they directly affect Phase 1–3 code and database setup.
+Confirmed decisions (including outcomes from the 8-question design & security review):
 
-1. **Database Engine:**
-   - *Option A (Recommended for MVP):* **SQLite** (local file DB, zero external server setup, easy to migrate later via a thin repository/DB layer). Note: on Node `v26.15.1` + Windows, prefer built-in `node:sqlite` or verify `better-sqlite3` prebuilt binaries; alternatively use `sql.js` if native modules cause trouble.
-   - *Option B:* **PostgreSQL** (`pg`) — ideal if you already have Postgres running locally or plan immediate cloud deployment.
-2. **Authentication Strategy:**
-   - *Option A (Recommended):* **JWT stored in an `HttpOnly`, `SameSite=Lax` cookie** — works cleanly with the Vite `/api` proxy, protects tokens from XSS, and maps directly to `POST /api/auth/logout`.
-   - *Option B:* JWT in `Authorization: Bearer <token>` header stored in memory / `localStorage`.
-3. **Tag Edit / Delete Permissions:**
-   - Who is an *"authorized user"* for `PUT /api/tags/:id` and `DELETE /api/tags/:id`?
-   - *Option A (Recommended for MVP):* Add `users.role` (`'user'` | `'admin'`, default `'user'`); any logged-in user can **create** tags and attach them to posts, while only **admin** users can rename/delete global tags.
-   - *Option B:* Any logged-in user can edit/delete unused tags (tags not attached to another user's post).
-4. **Editor Format & Images:**
-   - *MVP Recommendation:* Plain text / **Markdown** textarea with simple formatting buttons (bold, italic, heading, link, list, code), live Markdown preview tab, and an optional **featured image URL** input (validated `http`/`https`).
-   - *Stretch:* Rich-text WYSIWYG editor (e.g., TipTap) and multipart image file uploads.
-5. **Draft & Unpublish Behavior:**
-   - Confirm whether authors should be able to revert a published post back to `draft` via `PATCH /api/posts/:id/unpublish` (or `PUT /api/posts/:id` with `status: "draft"`).
-6. **Wireframes & Extra Pages:**
-   - Confirm whether to add distinct wireframes for **Editor**, **Post Detail**, **My Posts**, and **Login/Register** before UI implementation, and whether **About** (from the wireframe navbar) and **Forgot Password** (from `week2-pages.md`) are Stretch items.
+1. **Database Engine:** **SQLite** via Node built-in `node:sqlite` (`PRAGMA foreign_keys = ON`, WAL mode on file DB).
+2. **Authentication:** JWT stored in an **`HttpOnly`, `SameSite=Lax` cookie** (`Secure` in production). Live user existence and role are queried on every protected request so demotions/deletions take effect immediately.
+3. **Draft Visibility & Mutations:** Drafts are strictly author-only. Guests and other users receive **`404 Not Found`** on read **and** mutation attempts (`PATCH`, `PATCH /publish`, `DELETE`) to prevent existence leaks. Other users receive **`403 Forbidden`** when attempting to mutate a **published** post.
+4. **Partial Updates & Strict Validation:** **`PATCH /api/posts/:id`** handles partial updates. All write Zod schemas use `.strict()` to explicitly reject unexpected fields (`user_id`, `role`, `published_at`, `status`).
+5. **Single Publish Path:** All posts are created as **`draft`** via `POST /api/posts`. Publishing happens **only** via `PATCH /api/posts/:id/publish`. Drafts allow incomplete content; publishing and editing already-published posts require `title` ≥ 3 chars and non-empty `content`. Re-publishing is idempotent (`200 OK`, preserves `published_at` and `updated_at`).
+6. **Editor & Media:** **Markdown** textarea with formatting toolbar, sanitized live preview (`react-markdown` + `rehype-sanitize`), and validated `http`/`https` featured image URL. Unsaved edits save before publishing; new-post publish saves a draft first and moves to edit mode if step 2 fails.
+7. **Duplicate Tags & Tag Deletion:** `POST /api/tags` uses atomic **`INSERT ... ON CONFLICT(name) DO NOTHING`**, returning `201` on creation or `200` with the existing tag. Public `GET /api/tags` hides draft-only tags; authenticated authors see published, own-draft, and unattached tags. Renaming to an existing tag (`PUT /api/tags/:id`) returns `409`. **`post_tags.tag_id` enforces `ON DELETE RESTRICT`**, returning **`409 TAG_IN_USE`** if attached to any post (including drafts).
+8. **Post Deletion:** Hard delete returning **`204 No Content`** (cascades `post_tags`, preserves `tags`). Repeated deletes return `404`. Editor shows a *"Save as new draft"* recovery option if a post was deleted in another tab.
+9. **Unauthorized Edit UI:** Opening `/posts/:id/edit` for another user's post renders a dedicated Unauthorized / Not Found card without the editor form.
+10. **Future / Stretch Scope:** About page, Forgot Password, unpublish (`published → draft`), server-side session revocation / `token_version`, CSRF token / `Origin` check middleware, login rate limiting, email verification, `name` + `slug` tag split, soft delete (`deleted_at`), admin moderation permissions, and image file uploads.
 
 ---
 
@@ -162,7 +154,7 @@ erDiagram
 
     POST_TAGS {
         string post_id PK,FK "NOT NULL -> POSTS.id ON DELETE CASCADE"
-        string tag_id PK,FK "NOT NULL -> TAGS.id ON DELETE CASCADE"
+        string tag_id PK,FK "NOT NULL -> TAGS.id ON DELETE RESTRICT"
     }
 ```
 
@@ -173,7 +165,7 @@ erDiagram
   - `users.email` (store trimmed + lowercased so `User@Mail.com` and `user@mail.com` collide cleanly).
   - `tags.name` (store trimmed + lowercased / normalized to strictly enforce Rule #6: *"Duplicate tags should not be created"*).
   - `post_tags(post_id, tag_id)` composite PK.
-- **Foreign Keys:** Enable `PRAGMA foreign_keys = ON;` on SQLite connections. `ON DELETE CASCADE` on `posts.user_id`, `post_tags.post_id`, and `post_tags.tag_id`.
+- **Foreign Keys:** Enable `PRAGMA foreign_keys = ON;` on SQLite connections. `ON DELETE CASCADE` on `posts.user_id` and `post_tags.post_id`; **`ON DELETE RESTRICT`** on `post_tags.tag_id` (blocks deleting tags in use with `409 TAG_IN_USE`).
 - **Indexes:**
   - `idx_posts_status_published_at ON posts(status, published_at DESC)` — speeds up Home page feed.
   - `idx_posts_user_id_updated_at ON posts(user_id, updated_at DESC)` — speeds up My Posts.
